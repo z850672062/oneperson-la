@@ -220,7 +220,7 @@ fn open_main_window_or_create(app: &AppHandle) {
         None => WebviewUrl::CustomProtocol(Url::parse("setup://localhost/").unwrap()),
     };
     if let Ok(win) = WebviewWindowBuilder::new(app, MAIN_LABEL, initial_url)
-        .title("一人法务")
+        .title("法务工作台")
         .inner_size(1440.0, 900.0)
         .resizable(true)
         .build()
@@ -322,7 +322,7 @@ const SETUP_HTML: &str = r#"<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>服务器配置 · 一人法务</title>
+<title>服务器配置 · 法务工作台</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -357,7 +357,7 @@ const SETUP_HTML: &str = r#"<!DOCTYPE html>
 </head>
 <body>
   <div class="card">
-    <h1>欢迎使用一人法务</h1>
+    <h1>欢迎使用法务工作台</h1>
     <p class="sub">请输入服务器地址，保存后将直接打开工作台。<br>以后可通过菜单「设置 → 修改服务器地址」随时更换。</p>
     <label for="url">服务器地址</label>
     <input id="url" type="text" placeholder="例如 http://192.168.1.100:8080" autocomplete="off" autofocus>
@@ -424,7 +424,7 @@ fn build_tray(app: &AppHandle) -> tauri::Result<()> {
     )?;
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
-        .tooltip("一人法务")
+        .tooltip("法务工作台")
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
@@ -544,7 +544,7 @@ pub fn run() {
                 };
 
                 WebviewWindowBuilder::new(app, MAIN_LABEL, initial_url)
-                    .title("一人法务")
+                    .title("法务工作台")
                     .inner_size(1440.0, 900.0)
                     .resizable(true)
                     .build()?;

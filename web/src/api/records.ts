@@ -1,6 +1,12 @@
 import { api } from './client'
 import { asItems } from './unwrap'
-import type { PageResult, RecordPayload, RecordStatusFilter, RecordItem } from '../types'
+import type {
+  PageResult,
+  RecordLogItem,
+  RecordPayload,
+  RecordStatusFilter,
+  RecordItem,
+} from '../types'
 
 export interface RecordQuery {
   categoryId?: string
@@ -52,4 +58,9 @@ export async function updateRecord(
 
 export async function deleteRecord(id: string): Promise<void> {
   await api.delete(`/records/${id}`)
+}
+
+export async function listRecordLogs(id: string): Promise<RecordLogItem[]> {
+  const { data } = await api.get<{ items?: RecordLogItem[] }>(`/records/${id}/logs`)
+  return data.items ?? []
 }

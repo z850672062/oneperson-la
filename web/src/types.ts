@@ -61,6 +61,13 @@ export interface RecordItem {
   updatedAt: string
 }
 
+export interface RecordLogItem {
+  id: string
+  action: string
+  detail: string
+  createdAt: string
+}
+
 export interface RecordPayload {
   categoryId: string
   subType: string
@@ -92,6 +99,21 @@ export interface StickySuggestion {
   risk: string
   degraded: boolean
   reason: string
+}
+
+/** 批量归类建议：一条便签对应一项 */
+export interface StickyBatchSuggestion extends StickySuggestion {
+  id: string
+  content: string
+}
+
+/** 批量生成工作记录的单条入参 */
+export interface StickyConvertItem {
+  id: string
+  categoryId: string
+  title: string
+  dueDate: string | null
+  risk: string
 }
 
 export interface PageResult<T> {

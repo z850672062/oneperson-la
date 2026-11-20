@@ -102,12 +102,27 @@ model Record {
   user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
   category   Category   @relation(fields: [categoryId], references: [id], onDelete: Restrict)
   kbLinks    RecordKb[]
+  logs       RecordLog[]
 
   @@index([categoryId])
   @@index([categoryId, subType])
   @@index([status])
   @@index([dueDate])
   @@index([createdAt])
+  @@index([userId])
+}
+
+// 工作记录操作日志：由便签勾选联动等自动变更写入，用于追溯状态变化
+model RecordLog {
+  id        String   @id @default(cuid())
+  userId    String
+  recordId  String
+  action    String   @db.VarChar(40)
+  detail    String   @default("") @db.VarChar(255)
+  createdAt DateTime @default(now())
+  record    Record   @relation(fields: [recordId], references: [id], onDelete: Cascade)
+
+  @@index([recordId, createdAt])
   @@index([userId])
 }
 

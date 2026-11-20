@@ -13,7 +13,7 @@ import {
 } from 'antd'
 import { SearchOutlined } from '@ant-design/icons'
 import dayjs, { type Dayjs } from 'dayjs'
-import { createRecord, updateRecord } from '../api/records'
+import { createRecord, listRecordLogs, updateRecord } from '../api/records'
 import { listFields } from '../api/fields'
 import { searchKb } from '../api/kb'
 import { apiErrorMessage } from '../api/client'
@@ -27,6 +27,7 @@ import type {
   KbDocRef,
   KbSearchItem,
   RecordItem,
+  RecordLogItem,
   RecordPayload,
   RecordStatus,
 } from '../types'
@@ -86,6 +87,26 @@ export default function RecordModal({
   const [kbDocs, setKbDocs] = useState<KbDocRef[]>([])
   const [errors, setErrors] = useState<FormErrors>({})
   const [saving, setSaving] = useState<'draft' | 'submitted' | null>(null)
+  const [logs, setLogs] = useState<RecordLogItem[]>([])
+
+  // 编辑已有记录时加载操作日志（便签勾选联动会写入）
+  useEffect(() => {
+    if (!open || !record?.id) {
+      setLogs([])
+      return
+    }
+    let cancelled = false
+    void listRecordLogs(record.id)
+      .then((items) => {
+        if (!cancelled) setLogs(items)
+      })
+      .catch(() => {
+        if (!cancelled) setLogs([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open, record?.id])
 
   const [kbOpen, setKbOpen] = useState(false)
   const [kbQuery, setKbQuery] = useState('')
@@ -625,6 +646,26 @@ export default function RecordModal({
             </button>
           </div>
         </section>
+
+        {record?.id ? (
+          <section className="record-group">
+            <div className="record-group-title">操作日志</div>
+            {logs.length ? (
+              <ul className="record-log-list">
+                {logs.map((log) => (
+                  <li key={log.id} className="record-log-item">
+                    <span className="record-log-time num">
+                      {dayjs(log.createdAt).format('YYYY-MM-DD HH:mm')}
+                    </span>
+                    <span className="record-log-detail">{log.detail || log.action}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <div className="record-log-empty">暂无操作日志</div>
+            )}
+          </section>
+        ) : null}
       </Modal>
 
       <Modal

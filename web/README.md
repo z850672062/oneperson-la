@@ -1,6 +1,6 @@
-# OnePerson_LA · Web 前端
+# 法务工作台 · Web 前端
 
-一人法务工作台的 Web 端，基于 Vite + React 18 + TypeScript + Ant Design 5 实现。视觉与交互对齐 `design/prototypes/prototype.html`，数据全部来自真实后端接口（Base `/api`），不含写死的业务 mock 数据。
+法务工作台的 Web 端，基于 Vite + React 18 + TypeScript + Ant Design 5 实现。视觉与交互对齐 `design/prototypes/prototype.html`，数据全部来自真实后端接口（Base `/api`），不含写死的业务 mock 数据。
 
 ## 技术栈
 

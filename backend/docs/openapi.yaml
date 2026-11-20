@@ -1,6 +1,6 @@
 openapi: 3.0.3
 info:
-  title: OnePerson_LA · 一人法务工作台 API
+  title: 法务工作台 API
   version: 0.1.0
   description: |
     单人法务工作台后端契约。所有接口前缀 `/api`，默认端口 `3001`。
@@ -476,6 +476,35 @@ paths:
       summary: 删除记录
       responses:
         '204': { description: 已删除 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /api/records/{id}/logs:
+    get:
+      tags: [Records]
+      summary: 记录操作日志
+      description: |
+        便签勾选联动等自动状态变更写入的日志，按时间倒序，最多返回 50 条。
+        联动规则：便签勾选且已关联记录 → 记录办结；取消勾选 → 记录在办；无关联记录不触发。
+      parameters:
+        - $ref: '#/components/parameters/PathId'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { type: string }
+                        action: { type: string, example: 'status:done' }
+                        detail: { type: string, example: '便签勾选，状态变更为办结：11.2 开庭会议' }
+                        createdAt: { type: string, format: date-time }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
 

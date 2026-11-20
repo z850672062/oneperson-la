@@ -43,7 +43,7 @@ import type { LlmModel, Settings as SettingsData } from '../types'
 const POLICY_CONTENT: Record<'privacy' | 'terms' | 'third', string> = {
   privacy: `# 隐私政策
 
-一人法务工作台为**本地部署**的单人工具，业务数据默认存储在本机或你指定的数据库中。
+法务工作台为**本地部署**的单人工具，业务数据默认存储在本机或你指定的数据库中。
 
 - 工作记录、字段模板、报表与会话内容仅用于本机功能展示与检索。
 - 启用「脱敏」后，发送给模型的文本会先遮蔽身份证号、手机号、案号等敏感信息。
@@ -752,7 +752,7 @@ export default function Settings() {
             </section>
 
             <p className="card-note" style={{ textAlign: 'center' }}>
-              OnePerson_LA · MVP v0.4 · 本地部署
+              法务工作台 · MVP v0.4 · 本地部署
             </p>
           </div>
         ) : null}

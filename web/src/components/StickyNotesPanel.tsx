@@ -1,30 +1,29 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button, Checkbox, DatePicker, Empty, Input, Modal, Popconfirm, Select, Spin } from 'antd'
+import { useNavigate } from 'react-router-dom'
+import { Button, Checkbox, Empty, Input, Popconfirm, Spin } from 'antd'
 import {
+  CheckCircleFilled,
   CloseOutlined,
   DeleteOutlined,
   EditOutlined,
+  FileAddOutlined,
   MinusOutlined,
   PlusOutlined,
   PushpinFilled,
   PushpinOutlined,
 } from '@ant-design/icons'
-import dayjs from 'dayjs'
 import { toastError, toastSuccess } from '../api/notify'
 import { apiErrorMessage } from '../api/client'
 import {
-  convertStickyNote,
   createStickyNote,
   deleteStickyNote,
   listStickyNotes,
   revertStickyNote,
-  suggestStickyNote,
+  setStickyNoteDone,
   updateStickyNote,
 } from '../api/stickyNotes'
-import { useCategoriesStore } from '../store/categories'
-import { getSettings } from '../api/settings'
 import { tauriInvoke } from '../utils/tauri'
-import type { StickyNoteItem, StickySuggestion } from '../types'
+import type { StickyNoteItem } from '../types'
 
 const OPEN_KEY = 'sticky:open'
 const PIN_KEY = 'sticky:pinned'
@@ -53,19 +52,6 @@ function persistOpen(value: boolean): void {
   }
 }
 
-interface ConfirmForm {
-  title: string
-  categoryId?: string
-  dueDate: string | null
-  risk: string
-}
-
-interface ConfirmState {
-  note: StickyNoteItem
-  loading: boolean
-  suggestion: StickySuggestion | null
-}
-
 interface StickyNotesPanelProps {
   /** panel：主应用内右侧滑出面板；window：独立桌面便签窗口 */
   variant?: 'panel' | 'window'
@@ -73,6 +59,7 @@ interface StickyNotesPanelProps {
 
 export default function StickyNotesPanel({ variant = 'panel' }: StickyNotesPanelProps) {
   const isWindow = variant === 'window'
+  const navigate = useNavigate()
   const [open, setOpen] = useState(() => (isWindow ? true : readOpen()))
   const [items, setItems] = useState<StickyNoteItem[]>([])
   const [archived, setArchived] = useState<StickyNoteItem[]>([])
@@ -80,17 +67,10 @@ export default function StickyNotesPanel({ variant = 'panel' }: StickyNotesPanel
   const [draft, setDraft] = useState('')
   const [saving, setSaving] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
-  const [confirmState, setConfirmState] = useState<ConfirmState | null>(null)
-  const [form, setForm] = useState<ConfirmForm>({ title: '', dueDate: null, risk: '中' })
-  const [converting, setConverting] = useState(false)
   const [pinned, setPinned] = useState(readPinned)
   const [collapsed, setCollapsed] = useState(false)
-  const [aiSuggest, setAiSuggest] = useState(true)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [editingText, setEditingText] = useState('')
-
-  const categories = useCategoriesStore((state) => state.items)
-  const loadCategories = useCategoriesStore((state) => state.load)
 
   const reload = useCallback(async () => {
     setLoading(true)
@@ -112,22 +92,20 @@ export default function StickyNotesPanel({ variant = 'panel' }: StickyNotesPanel
 
   useEffect(() => {
     if (!open) return
-    void loadCategories()
-    void getSettings()
-      .then((value) => setAiSuggest(value.stickyAiSuggest !== false))
-      .catch(() => {
-        /* 读取失败时按默认开启处理 */
-      })
-  }, [open, loadCategories])
+    // 便签详情页修改状态后，面板同步刷新
+    const onChanged = () => void reload()
+    window.addEventListener('sticky:changed', onChanged)
+    return () => window.removeEventListener('sticky:changed', onChanged)
+  }, [open, reload])
 
   useEffect(() => {
     if (!open || isWindow) return
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape' && !confirmState) setOpen(false)
+      if (event.key === 'Escape') setOpen(false)
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, confirmState, isWindow])
+  }, [open, isWindow])
 
   useEffect(() => {
     if (!isWindow) return
@@ -166,6 +144,7 @@ export default function StickyNotesPanel({ variant = 'panel' }: StickyNotesPanel
       const note = await createStickyNote(content)
       setItems((prev) => [note, ...prev])
       setDraft('')
+      window.dispatchEvent(new Event('sticky:changed'))
     } catch (error) {
       toastError(apiErrorMessage(error))
     } finally {
@@ -177,6 +156,7 @@ export default function StickyNotesPanel({ variant = 'panel' }: StickyNotesPanel
     try {
       await deleteStickyNote(id)
       setItems((prev) => prev.filter((note) => note.id !== id))
+      window.dispatchEvent(new Event('sticky:changed'))
     } catch (error) {
       toastError(apiErrorMessage(error))
     }
@@ -208,82 +188,42 @@ export default function StickyNotesPanel({ variant = 'panel' }: StickyNotesPanel
     }
   }
 
-  async function handleCheck(note: StickyNoteItem) {
-    const baseForm = {
-      title: note.content,
-      categoryId: categories[0]?.id,
-      dueDate: null,
-      risk: '中',
+  /** 勾选仅切换完成状态，不生成工作记录、不弹窗 */
+  async function handleToggleDone(note: StickyNoteItem, done: boolean) {
+    const sync = (target: StickyNoteItem) => {
+      setItems((prev) => prev.filter((item) => item.id !== target.id))
+      setArchived((prev) => prev.filter((item) => item.id !== target.id))
+      const insert = (list: StickyNoteItem[]) =>
+        [target, ...list].sort(
+          (left, right) =>
+            new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime(),
+        )
+      if (target.done) setArchived(insert)
+      else setItems(insert)
     }
-    // 设置中心关闭「便签 AI 归类」时，直接进入人工填写，不调用模型
-    if (!aiSuggest) {
-      setForm(baseForm)
-      setConfirmState({ note, loading: false, suggestion: null })
-      return
-    }
-    setConfirmState({ note, loading: true, suggestion: null })
-    setForm(baseForm)
+
+    // 先本地切换，失败再回滚
+    sync({ ...note, done, doneAt: done ? new Date().toISOString() : null })
     try {
-      const suggestion = await suggestStickyNote(note.id)
-      setForm({
-        title: suggestion.title || note.content,
-        categoryId: suggestion.categoryId ?? categories[0]?.id,
-        dueDate: suggestion.dueDate,
-        risk: suggestion.risk || '中',
-      })
-      setConfirmState({ note, loading: false, suggestion })
-    } catch {
-      // AI 不可用时降级为手工填写
-      setConfirmState({
-        note,
-        loading: false,
-        suggestion: {
-          categoryId: categories[0]?.id ?? null,
-          categoryName: categories[0]?.name ?? null,
-          title: note.content,
-          dueDate: null,
-          risk: '中',
-          degraded: true,
-          reason: 'AI 建议不可用，请手动确认分类后保存',
-        },
-      })
+      const updated = await setStickyNoteDone(note.id, done)
+      sync(updated)
+      window.dispatchEvent(new Event('sticky:changed'))
+    } catch (error) {
+      sync(note)
+      toastError(apiErrorMessage(error))
     }
   }
 
-  async function handleConvert() {
-    if (!confirmState) return
-    const categoryId = form.categoryId
-    if (!categoryId) {
-      toastError('请选择分类')
-      return
-    }
-    const title = form.title.trim()
-    if (!title) {
-      toastError('事项名称不能为空')
-      return
-    }
-    setConverting(true)
-    try {
-      await convertStickyNote(confirmState.note.id, {
-        categoryId,
-        title,
-        dueDate: form.dueDate,
-        risk: form.risk,
-      })
-      toastSuccess('已记入工作记录')
-      setConfirmState(null)
-      await reload()
-    } catch (error) {
-      toastError(apiErrorMessage(error))
-    } finally {
-      setConverting(false)
-    }
+  function goToDetail() {
+    setOpen(false)
+    navigate('/sticky-notes')
   }
 
   async function handleRevert(note: StickyNoteItem) {
     try {
       await revertStickyNote(note.id)
       toastSuccess('已撤销归档')
+      window.dispatchEvent(new Event('sticky:changed'))
       await reload()
     } catch (error) {
       toastError(apiErrorMessage(error))
@@ -400,8 +340,9 @@ export default function StickyNotesPanel({ variant = 'panel' }: StickyNotesPanel
               <div className="sticky-row" key={note.id}>
                 <Checkbox
                   checked={false}
-                  onChange={() => void handleCheck(note)}
-                  aria-label={`完成：${note.content}`}
+                  onChange={(event) => void handleToggleDone(note, event.target.checked)}
+                  aria-label={`标记完成：${note.content}`}
+                  title="标记完成（不会生成工作记录）"
                 />
                 {editingId === note.id ? (
                   <Input
@@ -472,6 +413,7 @@ export default function StickyNotesPanel({ variant = 'panel' }: StickyNotesPanel
               {archived.length ? (
                 archived.map((note) => (
                   <div className="sticky-archive-row" key={note.id}>
+                    <CheckCircleFilled className="sticky-archive-check" aria-label="已完成" />
                     <span className="sticky-text" title={note.content}>
                       {note.content}
                     </span>
@@ -489,78 +431,14 @@ export default function StickyNotesPanel({ variant = 'panel' }: StickyNotesPanel
               )}
             </div>
           ) : null}
+          {!isWindow ? (
+            <button type="button" className="sticky-detail-link" onClick={goToDetail}>
+              <FileAddOutlined /> 在便签详情中批量记录
+            </button>
+          ) : null}
         </footer>
         </div>
       </aside>
-
-      <Modal
-        open={Boolean(confirmState)}
-        title="记入工作记录"
-        width={isWindow ? 320 : 520}
-        okText="确认"
-        cancelText="取消"
-        confirmLoading={converting}
-        onOk={() => void handleConvert()}
-        onCancel={() => setConfirmState(null)}
-        destroyOnClose
-      >
-        {confirmState?.loading ? (
-          <div className="sticky-modal-loading">
-            <Spin size="small" /> <span>AI 正在归类…</span>
-          </div>
-        ) : (
-          <div className="sticky-form">
-            {!aiSuggest && !confirmState?.loading ? (
-              <p className="sticky-hint">已关闭便签 AI 归类，请手动选择分类后保存</p>
-            ) : null}
-            {confirmState?.suggestion?.reason ? (
-              <p className="sticky-hint">{confirmState.suggestion.reason}</p>
-            ) : null}
-            <label className="sticky-field">
-              <span>事项名称</span>
-              <Input
-                value={form.title}
-                maxLength={200}
-                onChange={(event) => setForm((prev) => ({ ...prev, title: event.target.value }))}
-              />
-            </label>
-            <label className="sticky-field">
-              <span>分类</span>
-              <Select
-                value={form.categoryId}
-                placeholder="请选择分类"
-                options={categories.map((category) => ({
-                  value: category.id,
-                  label: category.name,
-                }))}
-                onChange={(value) => setForm((prev) => ({ ...prev, categoryId: value }))}
-              />
-            </label>
-            <label className="sticky-field">
-              <span>截止日期</span>
-              <DatePicker
-                value={form.dueDate ? dayjs(form.dueDate) : null}
-                style={{ width: '100%' }}
-                onChange={(value) =>
-                  setForm((prev) => ({ ...prev, dueDate: value ? value.format('YYYY-MM-DD') : null }))
-                }
-              />
-            </label>
-            <label className="sticky-field">
-              <span>风险</span>
-              <Select
-                value={form.risk}
-                options={[
-                  { value: '高', label: '高' },
-                  { value: '中', label: '中' },
-                  { value: '低', label: '低' },
-                ]}
-                onChange={(value) => setForm((prev) => ({ ...prev, risk: value }))}
-              />
-            </label>
-          </div>
-        )}
-      </Modal>
     </>
   )
 }

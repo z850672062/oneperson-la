@@ -1,4 +1,4 @@
-# OnePerson_LA 数据库设计（Prisma + MySQL 8）
+# 法务工作台数据库设计（Prisma + MySQL 8）
 
 - 数据库：MySQL 8.0（InnoDB），字符集 `utf8mb4` / 排序规则 `utf8mb4_unicode_ci`
 - 连接串：`DATABASE_URL="mysql://user:password@host:3306/oneperson_la"`
@@ -120,6 +120,27 @@
 | docId | TEXT | FK → KbDoc.id, ON DELETE CASCADE |
 
 约束：`UNIQUE(recordId, docId)`；索引 `(docId)`。
+
+### 1.6.1 RecordLog（工作记录操作日志）
+
+| 字段 | 类型 | 约束 | 说明 |
+| --- | --- | --- | --- |
+| id | VARCHAR(191) | PK | |
+| userId | VARCHAR(191) | NOT NULL | 账号隔离 |
+| recordId | VARCHAR(191) | FK → Record.id, ON DELETE CASCADE | |
+| action | VARCHAR(40) | NOT NULL | 如 `status:done` / `status:doing` |
+| detail | VARCHAR(255) | default "" | 可读描述，含触发来源与便签摘要 |
+| createdAt | DATETIME(3) | default now | |
+
+索引：`(recordId, createdAt)`、`(userId)`。
+
+便签与记录的状态联动规则（服务端事务内完成，同时刷新 Record.updatedAt 并写本表）：
+
+- 便签勾选（`done=true`）且已关联记录 → 记录 `status='done'`（办结）
+- 便签取消勾选（`done=false`）且已关联记录 → 记录 `status='doing'`（在办）
+- 便签转为工作记录时，按**转换前**的勾选状态生成初始状态：未勾选 → 在办（截止日已过自动显示逾期），已勾选 → 办结
+- 便签未关联记录 → 不更新任何记录、不写日志
+- 状态未发生变化（记录原本已是目标状态）→ 不写冗余日志
 
 ### 1.7 KbConnector（知识库连接器）
 

@@ -1,6 +1,6 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
-  "productName": "一人法务",
+  "productName": "法务工作台",
   "mainBinaryName": "oneperson-la",
   "version": "0.1.0",
   "identifier": "com.oneperson.la",

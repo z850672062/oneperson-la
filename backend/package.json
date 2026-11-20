@@ -2,7 +2,7 @@
   "name": "oneperson-la-backend",
   "version": "0.1.0",
   "private": true,
-  "description": "一人法务工作台 OnePerson_LA · 后端服务",
+  "description": "法务工作台 · 后端服务",
   "engines": {
     "node": ">=20"
   },

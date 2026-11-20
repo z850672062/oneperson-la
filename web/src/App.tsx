@@ -9,6 +9,7 @@ import AppLayout from './components/AppLayout'
 import Login from './pages/Login'
 import Dashboard from './pages/Dashboard'
 import Records from './pages/Records'
+import StickyNotes from './pages/StickyNotes'
 import Fields from './pages/Fields'
 import Knowledge from './pages/Knowledge'
 import Chat from './pages/Chat'
@@ -69,6 +70,7 @@ export default function App() {
                 <Route index element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/records" element={<Records />} />
+                <Route path="/sticky-notes" element={<StickyNotes />} />
                 <Route path="/fields" element={<Fields />} />
                 <Route path="/knowledge" element={<Knowledge />} />
                 <Route path="/chat" element={<Chat />} />

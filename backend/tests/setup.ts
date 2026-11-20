@@ -8,6 +8,7 @@ process.env.DATABASE_URL = process.env.DATABASE_URL || 'file:./test.db';
 const prisma = new PrismaClient();
 
 beforeAll(async () => {
+  await prisma.recordLog.deleteMany();
   await prisma.recordKb.deleteMany();
   await prisma.record.deleteMany();
   await prisma.fieldDef.deleteMany();

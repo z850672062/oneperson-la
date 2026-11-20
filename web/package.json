@@ -3,7 +3,7 @@
   "private": true,
   "version": "0.4.0",
   "type": "module",
-  "description": "一人法务工作台 OnePerson_LA · Web 前端",
+  "description": "法务工作台 · Web 前端",
   "scripts": {
     "dev": "vite --port 5173",
     "build": "tsc --noEmit && vite build",

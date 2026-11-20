@@ -6,6 +6,7 @@ import {
   DashboardOutlined,
   EditOutlined,
   MessageOutlined,
+  PushpinOutlined,
   SettingOutlined,
   SlidersOutlined,
 } from '@ant-design/icons'
@@ -19,6 +20,7 @@ interface SidebarProps {
 }
 
 const NAV_ITEMS = [
+  { to: '/sticky-notes', label: '便签详情', icon: <PushpinOutlined /> },
   { to: '/fields', label: '字段管理', icon: <SlidersOutlined /> },
   { to: '/knowledge', label: '知识接入', icon: <BookOutlined /> },
   { to: '/chat', label: '法务对话', icon: <MessageOutlined /> },

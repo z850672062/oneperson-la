@@ -2,7 +2,7 @@
   "name": "oneperson-la",
   "version": "0.1.0",
   "private": true,
-  "description": "一人法务工作台（OnePerson_LA）· 单体仓库根脚本",
+  "description": "法务工作台 · 单体仓库根脚本",
   "engines": {
     "node": ">=20"
   },

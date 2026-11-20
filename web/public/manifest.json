@@ -1,7 +1,7 @@
 {
-  "name": "一人法务",
-  "short_name": "一人法务",
-  "description": "单人法务工作台：工作记录、法务对话、知识库",
+  "name": "法务工作台",
+  "short_name": "法务工作台",
+  "description": "工作记录、法务对话、知识库",
   "lang": "zh-CN",
   "start_url": "/",
   "scope": "/",

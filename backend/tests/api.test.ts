@@ -356,6 +356,171 @@ describe('OnePerson_LA API', () => {
     expect(legacyDoc.status).toBe(422);
   });
 
+  it('便签勾选仅切换完成状态，不生成工作记录', async () => {
+    const created = await auth(request(app).post('/api/sticky-notes')).send({
+      content: '勾选状态验证便签'
+    });
+    expect(created.status).toBe(201);
+    const noteId = created.body.note.id as string;
+
+    const recordsBefore = await auth(request(app).get('/api/records'));
+    const done = await auth(request(app).patch(`/api/sticky-notes/${noteId}`)).send({ done: true });
+    expect(done.status).toBe(200);
+    expect(done.body.note.done).toBe(true);
+    expect(done.body.note.recordId).toBeNull();
+
+    // 勾选不产生任何工作记录
+    const recordsAfter = await auth(request(app).get('/api/records'));
+    expect(recordsAfter.body.total).toBe(recordsBefore.body.total);
+
+    const pending = await auth(request(app).get('/api/sticky-notes'));
+    expect(pending.body.items.some((item: { id: string }) => item.id === noteId)).toBe(false);
+
+    const all = await auth(request(app).get('/api/sticky-notes?scope=all'));
+    const target = all.body.items.find((item: { id: string }) => item.id === noteId);
+    expect(target.done).toBe(true);
+
+    const undone = await auth(request(app).patch(`/api/sticky-notes/${noteId}`)).send({
+      done: false
+    });
+    expect(undone.status).toBe(200);
+    expect(undone.body.note.done).toBe(false);
+
+    await auth(request(app).delete(`/api/sticky-notes/${noteId}`));
+  });
+
+  it('已完成便签仍可生成工作记录，且保留原完成时间', async () => {
+    const first = await auth(request(app).post('/api/sticky-notes')).send({ content: '批量便签一' });
+    const second = await auth(request(app).post('/api/sticky-notes')).send({ content: '批量便签二' });
+    expect(first.status).toBe(201);
+    expect(second.status).toBe(201);
+
+    // 先把第二条标记完成，验证完成状态不阻断补记
+    const marked = await auth(
+      request(app).patch(`/api/sticky-notes/${second.body.note.id}`)
+    ).send({ done: true });
+    expect(marked.status).toBe(200);
+    expect(marked.body.note.done).toBe(true);
+    const doneAt = marked.body.note.doneAt as string;
+
+    const recordsBefore = await auth(request(app).get('/api/records'));
+    const converted = await auth(request(app).post('/api/sticky-notes/batch-convert')).send({
+      items: [
+        {
+          id: first.body.note.id,
+          categoryId: 't-contract',
+          title: '批量便签一',
+          dueDate: toDateOnly(new Date()),
+          risk: '中'
+        },
+        {
+          id: second.body.note.id,
+          categoryId: 't-compliance',
+          title: '批量便签二',
+          dueDate: null,
+          risk: '低'
+        }
+      ]
+    });
+    expect(converted.status).toBe(201);
+    expect(converted.body.records).toHaveLength(2);
+    // 未完成的便签保持未完成，已完成的保持完成；两者都建立关联
+    expect(
+      converted.body.notes.every((note: { recordId: string }) => Boolean(note.recordId))
+    ).toBe(true);
+    const convertedFirst = converted.body.notes.find(
+      (note: { id: string }) => note.id === first.body.note.id
+    );
+    expect(convertedFirst.done).toBe(false);
+    expect(convertedFirst.doneAt).toBeNull();
+
+    const recordsAfter = await auth(request(app).get('/api/records'));
+    expect(recordsAfter.body.total).toBe(recordsBefore.body.total + 2);
+
+    // 按转换前的勾选状态生成事项状态：未勾选 → 在办，已勾选 → 办结
+    expect(converted.body.records[0].status).toBe('doing');
+    expect(converted.body.records[1].status).toBe('done');
+
+    // 补记不覆盖原完成时间
+    const convertedSecond = converted.body.notes.find(
+      (note: { id: string }) => note.id === second.body.note.id
+    );
+    expect(convertedSecond.doneAt).toBe(doneAt);
+
+    // 已生成过工作记录的便签不可重复转换
+    const again = await auth(request(app).post('/api/sticky-notes/batch-convert')).send({
+      items: [{ id: first.body.note.id, categoryId: 't-contract', title: '重复转换' }]
+    });
+    expect(again.status).toBe(422);
+  });
+
+  it('未完成便签生成记录为在办，勾选后办结、取消勾选回到在办', async () => {
+    const created = await auth(request(app).post('/api/sticky-notes')).send({
+      content: '状态联动测试便签'
+    });
+    const noteId = created.body.note.id as string;
+
+    // 未勾选的便签转为工作记录 → 事项为在办
+    const converted = await auth(request(app).post(`/api/sticky-notes/${noteId}/convert`)).send({
+      categoryId: 't-contract',
+      title: '状态联动测试事项',
+      dueDate: toDateOnly(new Date())
+    });
+    expect(converted.status).toBe(201);
+    const recordId = converted.body.note.recordId as string;
+    expect(recordId).toBeTruthy();
+
+    const doingRecord = await auth(request(app).get(`/api/records/${recordId}`));
+    expect(doingRecord.body.record.status).toBe('doing');
+    const updatedAfterConvert = doingRecord.body.record.updatedAt as string;
+
+    // 勾选 → 办结
+    await auth(request(app).patch(`/api/sticky-notes/${noteId}`)).send({ done: true });
+    const doneRecord = await auth(request(app).get(`/api/records/${recordId}`));
+    expect(doneRecord.body.record.status).toBe('done');
+    expect(
+      new Date(doneRecord.body.record.updatedAt as string).getTime()
+    ).toBeGreaterThanOrEqual(new Date(updatedAfterConvert).getTime());
+
+    // 取消勾选 → 回到在办
+    const undone = await auth(request(app).patch(`/api/sticky-notes/${noteId}`)).send({
+      done: false
+    });
+    expect(undone.status).toBe(200);
+    expect(undone.body.note.done).toBe(false);
+    const backDoing = await auth(request(app).get(`/api/records/${recordId}`));
+    expect(backDoing.body.record.status).toBe('doing');
+
+    // 再次勾选 → 办结
+    await auth(request(app).patch(`/api/sticky-notes/${noteId}`)).send({ done: true });
+    const doneAgain = await auth(request(app).get(`/api/records/${recordId}`));
+    expect(doneAgain.body.record.status).toBe('done');
+
+    // 三次实际状态变化各留一条操作日志，最新一条为办结
+    const logs = await auth(request(app).get(`/api/records/${recordId}/logs`));
+    expect(logs.status).toBe(200);
+    expect(logs.body.items).toHaveLength(3);
+    expect(logs.body.items[0].action).toBe('status:done');
+    expect(logs.body.items[1].action).toBe('status:doing');
+    expect(logs.body.items[2].action).toBe('status:done');
+  });
+
+  it('无关联工作记录的便签勾选不触发任何事项状态变更', async () => {
+    const before = await auth(request(app).get('/api/records'));
+    const created = await auth(request(app).post('/api/sticky-notes')).send({
+      content: '未关联记录的便签'
+    });
+    const toggled = await auth(
+      request(app).patch(`/api/sticky-notes/${created.body.note.id}`)
+    ).send({ done: true });
+    expect(toggled.status).toBe(200);
+    expect(toggled.body.note.done).toBe(true);
+    expect(toggled.body.note.recordId).toBeNull();
+
+    const after = await auth(request(app).get('/api/records'));
+    expect(after.body.total).toBe(before.body.total);
+  });
+
   it('多账号数据隔离：账号间互不可见', async () => {
     // 账号 A 已创建过记录与分类；账号 B 登录后应看不到 A 的任何数据
     const login = await request(app)

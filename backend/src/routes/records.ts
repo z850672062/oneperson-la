@@ -209,6 +209,28 @@ recordsRouter.get(
   })
 );
 
+// 事项操作日志（便签勾选联动等状态变更记录）
+recordsRouter.get(
+  '/:id/logs',
+  asyncHandler(async (req, res) => {
+    const userId = req.auth!.userId;
+    await findRecord(req.params.id, userId);
+    const logs = await prisma.recordLog.findMany({
+      where: { recordId: req.params.id, userId },
+      orderBy: { createdAt: 'desc' },
+      take: 50
+    });
+    res.status(200).json({
+      items: logs.map((log) => ({
+        id: log.id,
+        action: log.action,
+        detail: log.detail,
+        createdAt: log.createdAt.toISOString()
+      }))
+    });
+  })
+);
+
 recordsRouter.patch(
   '/:id',
   asyncHandler(async (req, res) => {

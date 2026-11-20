@@ -1452,6 +1452,42 @@ mark.search-hit {
   flex: 0 0 14px;
 }
 
+/* 记录操作日志：便签勾选联动产生的状态变更 */
+.record-log-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 132px;
+  overflow-y: auto;
+}
+
+.record-log-item {
+  display: flex;
+  gap: 12px;
+  padding: 6px 0;
+  border-bottom: 1px dashed var(--line);
+  font-size: 12.5px;
+}
+
+.record-log-item:last-child {
+  border-bottom: none;
+}
+
+.record-log-time {
+  flex: 0 0 auto;
+  color: var(--muted-2);
+}
+
+.record-log-detail {
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.record-log-empty {
+  font-size: 12.5px;
+  color: var(--muted-2);
+}
+
 .record-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -2045,8 +2081,15 @@ mark.search-hit {
 }
 
 .sticky-archive-row .sticky-text {
-  color: var(--muted);
-  text-decoration: line-through;
+  color: var(--text);
+}
+
+/* 已归档仅用绿色对勾标识，不使用删除线 */
+.sticky-archive-check {
+  flex: 0 0 auto;
+  margin-top: 3px;
+  color: var(--green);
+  font-size: 13px;
 }
 
 .sticky-link {
@@ -2074,29 +2117,6 @@ mark.search-hit {
   padding: 18px 0;
   color: var(--muted);
   font-size: 13px;
-}
-
-.sticky-form {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.sticky-hint {
-  margin: 0;
-  padding: 8px 10px;
-  border-radius: 6px;
-  background: rgba(185, 134, 46, 0.1);
-  color: var(--amber);
-  font-size: 12px;
-}
-
-.sticky-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  font-size: 12.5px;
-  color: var(--muted);
 }
 
 /* ---------- 便签内容容器（面板与独立窗口共用） ---------- */
@@ -2160,5 +2180,93 @@ html.sticky-window-html body.sticky-window-body {
 
   .sticky-tab {
     top: 50%;
+  }
+}
+
+/* ---------- 便签详情页 ---------- */
+.sticky-detail-text {
+  display: block;
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+/* 已完成仅用绿色对勾标识，不使用删除线 */
+.sticky-detail-check {
+  margin-right: 8px;
+  color: var(--green);
+  font-size: 14px;
+  vertical-align: -1px;
+}
+
+.sticky-detail-state {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.sticky-detail-state.is-done {
+  color: var(--muted-2);
+}
+
+/* 底部固定操作栏：滚动时始终贴在视口底部 */
+.sticky-detail-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 12px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 -4px 16px rgba(34, 48, 60, 0.08);
+}
+
+.sticky-detail-count {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.sticky-detail-count strong {
+  color: var(--navy);
+}
+
+.sticky-detail-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 10px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--blue);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sticky-detail-link:hover {
+  text-decoration: underline;
+}
+
+.sticky-batch-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sticky-batch-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 768px) {
+  .sticky-detail-bar {
+    margin: 12px 0 0;
   }
 }
